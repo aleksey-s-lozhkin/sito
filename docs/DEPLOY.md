@@ -389,6 +389,38 @@ DIPLOMA_IMAGE=alserloz/diploma:rollback docker compose -f compose.yaml up -d --n
 вида `-p 127.0.0.1:18000:8000`, чтобы посмотреть `/health/ready/`. Именно так
 проверялся образ перед первым деплоем.
 
+## 8а. Если Docker Hub отдаёт образ слишком медленно
+
+11.12.2026 деплой встал не на коде: `docker compose pull` на `infra-dev` тянул
+слои со скоростью 60–80 КБ/с, а слой в 44 МиБ провисел 22 минуты без прогресса.
+При этом `curl` с того же хоста получал те же 60 КБ/с, а с мака — 10 МБ/с:
+реестр режет именно адрес сервера, дело не в канале. Перезапуск `pull` не помогал.
+
+Образ можно привезти готовым — реестр в этом случае нужен только машине, у
+которой есть к нему нормальный доступ:
+
+```bash
+# там, где скорость в порядке (нужен работающий docker)
+docker pull alserloz/diploma:<sha>
+docker save alserloz/diploma:<sha> | gzip > /tmp/diploma.tar.gz
+scp /tmp/diploma.tar.gz alserloz@95.54.44.225:/tmp/
+
+# на сервере
+gunzip -c /tmp/diploma.tar.gz | docker load
+DIPLOMA_IMAGE="alserloz/diploma:<sha>" docker compose -f compose.yaml up -d --no-build
+```
+
+Два предупреждения. Тег — это SHA **мерж-коммита на GitHub**, а не локальный
+`git rev-parse main`: локальный хеш может указывать на старый образ из реестра,
+и выкладка пройдёт «успешно», но со старым кодом (так чуть не случилось).
+Проверять код в образе до переключения:
+`docker run --rm alserloz/diploma:<sha> python -c "from documents.constants import MAX_FILE_SIZE; print(MAX_FILE_SIZE)"`.
+
+`docker compose up` без `--pull` локальный образ не перекачивает, поэтому
+дальнейшие деплои через CI этот шаг не ломают: `pull` в них снова упрётся в
+реестр, но слои уже будут на месте, и при совпадении дайджеста всё сведётся к
+проверке манифеста.
+
 ## 9. Продление сертификата
 
 Продлением занимается задание в crontab пользователя деплоя (дважды в день,
