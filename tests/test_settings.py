@@ -7,11 +7,15 @@ CORS_ALLOWED_ORIGINS в продакшене молча подменялся з�
 
 import importlib
 import os
+import re
+from pathlib import Path
 from unittest import mock
 
+from django.conf import settings
 from django.test import Client, SimpleTestCase, TestCase, override_settings
 
 from config import settings as settings_module
+from documents.constants import MAX_FILE_SIZE
 
 
 class CorsSettingsTest(SimpleTestCase):
@@ -108,3 +112,20 @@ class HealthHttpsRedirectTest(TestCase):
         ):
             client = Client()
             self.assertEqual(client.get("/login/").status_code, 301)
+
+
+class UploadLimitTest(SimpleTestCase):
+    """Лимит файла в приложении и в vhost обязаны совпадать.
+
+    Разъехавшись, они дают `413` от nginx вместо понятной ошибки приложения —
+    ровно этот отказ уже случался (docs/DEPLOY.md), и заметить его можно было
+    только по логам nginx: в логах Django запроса нет вовсе.
+    """
+
+    def test_nginx_body_limit_matches_application_limit(self):
+        conf_path = Path(settings.BASE_DIR) / "deploy/nginx/sito.pyconstrictor.ru.conf"
+        conf = conf_path.read_text(encoding="utf-8")
+        match = re.search(r"client_max_body_size\s+(\d+)m;", conf)
+
+        self.assertIsNotNone(match, "в vhost пропал client_max_body_size")
+        self.assertEqual(int(match.group(1)) * 1024 * 1024, MAX_FILE_SIZE)
