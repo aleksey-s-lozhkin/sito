@@ -4,6 +4,7 @@ from elasticsearch_dsl import Document as EsDocument
 from elasticsearch_dsl import Index as EsIndex
 from elasticsearch_dsl import Integer, Keyword, Text, analyzer, token_filter
 
+from .constants import HIGHLIGHT_MAX_ANALYZED_OFFSET
 from .models import Document as DocumentModel
 from .services.embedding_service import DEFAULT_DIMS as EMBED_DIMS
 
@@ -31,6 +32,9 @@ index.settings(
     # Реплика на однонодовом кластере держит здоровье индекса в yellow всегда:
     # разместить её негде. Вернуть 1 вместе со вторым узлом Elasticsearch.
     number_of_replicas=0,
+    # Потолок для подсветки: по умолчанию 1 000 000 символов, и текст длиннее
+    # валит весь поиск с 400 (см. documents/constants.py).
+    highlight={"max_analyzed_offset": HIGHLIGHT_MAX_ANALYZED_OFFSET},
     analysis={
         "analyzer": {
             "multilingual_analyzer": {
