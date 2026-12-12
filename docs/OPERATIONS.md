@@ -85,6 +85,7 @@ docker exec nginx sh -c 'tail -50 /var/log/nginx/access.log'
 | `Кэш недоступен, лимит ... не применяется` | Redis недоступен, лимиты пропускают запросы |
 | `DisallowedHost` | запрос пришёл на хост, которого нет в `ALLOWED_HOSTS` |
 | `413 Request Entity Too Large` | ответ nginx до приложения: нет `client_max_body_size` в vhost либо файл больше 100 МиБ |
+| `exceeds the [index.highlight.max_analyzed_offset] limit` | текст документа длиннее потолка подсветки. Elasticsearch отвечает 400 на весь запрос, и веб-поиск показывает «Поиск временно недоступен», хотя кластер зелёный. Потолок — `HIGHLIGHT_MAX_ANALYZED_OFFSET` в `documents/constants.py`, он же уезжает в настройки индекса `documents` |
 
 ## Диагностика отказов
 
