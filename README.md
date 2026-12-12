@@ -56,7 +56,7 @@ TXT, MD или PY либо вводит текст руками, система 
 | ИИ | Ollama: `qwen3:8b` — описания и теги, `bge-m3` — эмбеддинги отрывков (1024) |
 | Данные | PostgreSQL 17 (общий контейнер, база `diploma`), Redis 8 (общая, база `/1`) |
 | Аутентификация | SimpleJWT для API, сессии для веб-интерфейса |
-| Извлечение текста | pdfplumber, python-docx, openpyxl |
+| Извлечение текста | pdfplumber, python-docx, openpyxl, plistlib (webarchive) |
 | Сборка и запуск | Poetry 2.4.1, gunicorn, Docker, GitHub Actions |
 
 Почему клиент Elasticsearch 7.x при сервере 8.11 — в `docs/ARCHITECTURE.md`.

@@ -1,4 +1,6 @@
+import io
 import os
+import plistlib
 import tempfile
 from unittest.mock import MagicMock, patch
 
@@ -26,6 +28,58 @@ def pdf_stub(pages_text):
     manager.__enter__.return_value = pdf
     manager.__exit__.return_value = False
     return manager
+
+
+def webarchive_bytes(html: str, *, as_subresource: bool = False, encoding: str = "utf-8") -> bytes:
+    """Минимальный .webarchive: plist с HTML внутри, как сохраняет Safari."""
+    resource = {
+        "WebResourceData": html.encode(encoding),
+        "WebResourceMIMEType": "text/html",
+        "WebResourceTextEncodingName": encoding,
+        "WebResourceURL": "https://example.com/article",
+    }
+    if as_subresource:
+        archive = {"WebMainResource": {}, "WebSubresources": [resource]}
+    else:
+        archive = {"WebMainResource": resource}
+    return plistlib.dumps(archive)
+
+
+class WebarchiveExtractionTest(TestCase):
+    """Сохранённая страница: HTML из plist, без скриптов и разметки."""
+
+    def test_visible_text_is_extracted_and_scripts_dropped(self):
+        html = (
+            "<html><head><title>Заголовок</title><script>alert('нет')</script></head>"
+            "<body><h1>Сессии и JWT</h1><p>Токен живёт час.</p></body></html>"
+        )
+        path = os.path.join(tempfile.mkdtemp(), "auth.webarchive")
+        with open(path, "wb") as handle:
+            handle.write(webarchive_bytes(html))
+
+        try:
+            text = extract_text_from_file(path, "webarchive")
+        finally:
+            os.unlink(path)
+
+        self.assertIn("Сессии и JWT", text)
+        self.assertIn("Токен живёт час.", text)
+        self.assertNotIn("alert", text)
+        self.assertNotIn("<h1>", text)
+
+    def test_page_from_subresources_is_used_when_main_resource_is_empty(self):
+        html = "<html><body><p>Статья лежит в подресурсах</p></body></html>"
+        source = io.BytesIO(webarchive_bytes(html, as_subresource=True))
+
+        text = extract_text_from_file(source, "webarchive")
+
+        self.assertIn("Статья лежит в подресурсах", text)
+
+    def test_file_pointer_is_rewound_after_reading(self):
+        source = io.BytesIO(webarchive_bytes("<html><body><p>Текст</p></body></html>"))
+        extract_text_from_file(source, "webarchive")
+
+        self.assertEqual(source.tell(), 0)
 
 
 class ExtractTextFromFileTest(TestCase):
