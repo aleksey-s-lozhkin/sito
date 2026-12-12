@@ -1,5 +1,6 @@
 """Проверки исправленных дефектов создания, поиска и удаления документов."""
 
+import plistlib
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -86,6 +87,31 @@ class UploadValidationTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Файл больше")
         self.assertEqual(Document.objects.count(), 0)
+
+    def test_webarchive_is_extracted_and_stored(self):
+        html = (
+            "<html><head><script>alert('нет')</script></head>"
+            "<body><p>Аутентификация: сессии и JWT.</p></body></html>"
+        )
+        payload = plistlib.dumps(
+            {
+                "WebMainResource": {
+                    "WebResourceData": html.encode("utf-8"),
+                    "WebResourceMIMEType": "text/html",
+                    "WebResourceTextEncodingName": "utf-8",
+                }
+            }
+        )
+        uploaded = SimpleUploadedFile("auth.webarchive", payload, content_type="application/x-webarchive")
+
+        response = self.client.post(reverse("document_create"), {"rubrics": "тест", "file": uploaded})
+
+        self.assertEqual(response.status_code, 302)
+        document = Document.objects.get()
+        self.assertEqual(document.file_type, "webarchive")
+        self.assertIn("сессии и JWT", document.text)
+        self.assertNotIn("alert", document.text)
+        self.assertEqual(document.text_source, "file")
 
     def test_text_file_is_extracted_and_stored(self):
         uploaded = SimpleUploadedFile("notes.txt", "привет мир".encode(), content_type="text/plain")

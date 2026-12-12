@@ -1,7 +1,9 @@
 """Извлечение и очистка текста документов."""
 
 import logging
+import plistlib
 import re
+from html.parser import HTMLParser
 
 import pdfplumber
 from docx import Document as DocxDocument
@@ -75,8 +77,119 @@ def _extract_pdf_text(source):
     return "\n".join(parts)
 
 
+class _HtmlTextExtractor(HTMLParser):
+    """Собирает видимый текст страницы, выбрасывая скрипты и стили.
+
+    Сторонняя библиотека ради одного формата не нужна: HTMLParser есть в
+    стандартной библиотеке. Блочные теги превращаются в переводы строк, чтобы
+    абзацы не склеивались в одну строку.
+    """
+
+    #: Содержимое этих тегов в текст не попадает: это код и служебная разметка.
+    _SKIP = {"script", "style", "noscript", "template", "svg", "head"}
+    #: Эти теги разделяют блоки текста.
+    _BLOCK = {
+        "p",
+        "div",
+        "br",
+        "li",
+        "ul",
+        "ol",
+        "tr",
+        "td",
+        "th",
+        "table",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "section",
+        "article",
+        "header",
+        "footer",
+        "nav",
+        "pre",
+        "blockquote",
+        "hr",
+    }
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self._parts = []
+        self._skip_depth = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self._SKIP:
+            self._skip_depth += 1
+        elif tag in self._BLOCK:
+            self._parts.append("\n")
+
+    def handle_startendtag(self, tag, attrs):
+        if tag in self._BLOCK:
+            self._parts.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag in self._SKIP:
+            self._skip_depth = max(0, self._skip_depth - 1)
+        elif tag in self._BLOCK:
+            self._parts.append("\n")
+
+    def handle_data(self, data):
+        if not self._skip_depth:
+            self._parts.append(data)
+
+    def text(self):
+        return "".join(self._parts)
+
+
+def _extract_webarchive_text(source):
+    """Текст сохранённой в Safari страницы (.webarchive).
+
+    Формат — plist (бинарный или XML), внутри ключ ``WebMainResource``:
+    ``WebResourceData`` — байты HTML страницы, ``WebResourceTextEncodingName`` —
+    её кодировка. Иногда главный ресурс пуст, а сама страница лежит в
+    ``WebSubresources`` — тогда берём первый ресурс с типом text/html.
+    """
+    if hasattr(source, "seek"):
+        source.seek(0)
+    if hasattr(source, "read"):
+        raw = source.read()
+    else:
+        with open(source, "rb") as handle:
+            raw = handle.read()
+    if isinstance(raw, str):
+        raw = raw.encode("utf-8")
+
+    archive = plistlib.loads(raw)
+    resource = archive.get("WebMainResource") or {}
+    payload = resource.get("WebResourceData") or b""
+
+    if not payload:
+        for item in archive.get("WebSubresources") or []:
+            if (item.get("WebResourceMIMEType") or "").startswith("text/html"):
+                resource = item
+                payload = item.get("WebResourceData") or b""
+                break
+
+    if isinstance(payload, str):
+        html = payload
+    else:
+        charset = resource.get("WebResourceTextEncodingName") or "utf-8"
+        try:
+            html = payload.decode(charset, errors="replace")
+        except LookupError:
+            html = payload.decode("utf-8", errors="replace")
+
+    parser = _HtmlTextExtractor()
+    parser.feed(html)
+    parser.close()
+    return parser.text()
+
+
 def extract_text_from_file(source, file_type):
-    """Извлекает текст из файла: PDF, DOCX, XLSX, TXT, MD, PY.
+    """Извлекает текст из файла: PDF, DOCX, XLSX, TXT, MD, PY, WEBARCHIVE.
 
     ``source`` — путь к файлу или файловый объект. Работа с объектом позволяет
     извлечь текст из загруженного файла до его сохранения: раньше документ
@@ -112,6 +225,10 @@ def extract_text_from_file(source, file_type):
             # Исходники шпаргалок: если файл есть в текстовом виде, он даёт
             # идеальный текст, и вся возня с PDF не нужна.
             text = _read_text(source)
+
+        elif file_type == "webarchive":
+            # Сохранённая страница Safari: HTML внутри plist.
+            text = _extract_webarchive_text(source)
 
         else:
             logger.warning("Извлечение текста для типа %s не поддерживается", file_type)
