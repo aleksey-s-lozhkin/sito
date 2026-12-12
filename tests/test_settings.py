@@ -15,7 +15,7 @@ from django.conf import settings
 from django.test import Client, SimpleTestCase, TestCase, override_settings
 
 from config import settings as settings_module
-from documents.constants import MAX_FILE_SIZE
+from documents.constants import HIGHLIGHT_MAX_ANALYZED_OFFSET, MAX_FILE_SIZE
 
 
 class CorsSettingsTest(SimpleTestCase):
@@ -129,3 +129,23 @@ class UploadLimitTest(SimpleTestCase):
 
         self.assertIsNotNone(match, "в vhost пропал client_max_body_size")
         self.assertEqual(int(match.group(1)) * 1024 * 1024, MAX_FILE_SIZE)
+
+
+class HighlightLimitTest(SimpleTestCase):
+    """Потолок подсветки обязан покрывать самые длинные тексты корпуса.
+
+    11 декабря 2026 поиск отказал целиком после заливки крупных книг: текст в
+    1,1–2,0 млн символов превышал стандартный потолок подсветки в 1 000 000, и
+    Elasticsearch отвечал 400 на весь запрос — не на один документ. Веб-поиск
+    показывал «Поиск временно недоступен», хотя кластер был зелёным.
+    """
+
+    def test_index_settings_allow_highlighting_long_text(self):
+        from documents.documents import index
+
+        limit = index._settings.get("highlight", {}).get("max_analyzed_offset")
+
+        self.assertEqual(limit, HIGHLIGHT_MAX_ANALYZED_OFFSET)
+        # Самая длинная книга корпуса — «Python. К вершинам мастерства»,
+        # 2 030 994 символа. Потолок обязан быть выше с запасом.
+        self.assertGreater(limit, 2_030_994)
