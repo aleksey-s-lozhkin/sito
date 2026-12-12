@@ -41,7 +41,7 @@ User (users.User)                     Document (documents.Document)
 └── reset_password_token_created_at   ├── created_date   auto_now_add
                                       ├── file           FileField, documents/%Y/%m/%d/
                                       ├── file_name      исходное имя файла
-                                      ├── file_type      pdf | docx | xlsx | txt | md | py
+                                      ├── file_type      pdf | docx | xlsx | txt | md | py | webarchive
                                       └── text_source    file | manual
 
 SearchHistory                         ApiToken (токен потребителя поиска)
@@ -67,8 +67,8 @@ SearchHistory                         ApiToken (токен потребител�
 потери данных. Оговорка про вектора — в разделе «Поиск отрывков».
 
 Ограничения заданы в `documents/constants.py`: до 10 рубрик, до 100 символов в
-рубрике, до 100 000 символов текста, файл до 100 МиБ одного из шести типов —
-`pdf`, `docx`, `xlsx`, `txt`, `md`, `py`. Лимит файла совпадает с
+рубрике, до 100 000 символов текста, файл до 100 МиБ одного из семи типов —
+`pdf`, `docx`, `xlsx`, `txt`, `md`, `py`, `webarchive`. Лимит файла совпадает с
 `client_max_body_size` в nginx, а `proxy_read_timeout` там же поднят до 900 с:
 текст извлекается прямо в запросе, и книга на 76 МиБ разбирается минутами.
 Текстовые исходники (`md`, `py`) берутся как

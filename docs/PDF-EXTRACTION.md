@@ -98,6 +98,7 @@ is_server_on = True # Сервер либо включен, либо выклю�
 TXT    → читать как есть
 DOCX   → python-docx          у них свои извлекатели, не трогаем
 XLSX   → openpyxl
+WEBARCHIVE → plist → HTML → HTMLParser (стандартная библиотека)
 PDF    → есть текстовый слой?  → pdfplumber, в конвейере
        → только картинки?      → отложить и сказать человеку
 ```

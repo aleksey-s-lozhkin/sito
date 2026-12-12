@@ -30,7 +30,10 @@ HIGHLIGHT_MAX_ANALYZED_OFFSET = 5_000_000
 #: колонтитул и пару строк: на нашем корпусе такой PDF дал 47 знаков на семь
 #: страниц. Такой документ честнее показать как «текст не извлёкся».
 MIN_EXTRACTED_CHARS = 200
-ALLOWED_FILE_TYPES = ("pdf", "docx", "xlsx", "txt", "md", "py")
+#: ``webarchive`` — сохранённая в Safari страница: это plist с HTML внутри.
+#: Добавлен 12 декабря 2026 ради статьи про сессии и JWT — такие файлы уже
+#: лежали в архиве учебных материалов.
+ALLOWED_FILE_TYPES = ("pdf", "docx", "xlsx", "txt", "md", "py", "webarchive")
 
 
 class DocumentValidationError(ValueError):
