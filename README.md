@@ -57,6 +57,7 @@ TXT, MD или PY либо вводит текст руками, система 
 | Данные | PostgreSQL 17 (общий контейнер, база `diploma`), Redis 8 (общая, база `/1`) |
 | Аутентификация | SimpleJWT для API, сессии для веб-интерфейса |
 | Извлечение текста | pdfplumber, python-docx, openpyxl, plistlib (webarchive) |
+| OCR сканов | tesseract (rus+eng), рендер через pdfplumber |
 | Сборка и запуск | Poetry 2.4.1, gunicorn, Docker, GitHub Actions |
 
 Почему клиент Elasticsearch 7.x при сервере 8.11 — в `docs/ARCHITECTURE.md`.
